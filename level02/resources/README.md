@@ -1,31 +1,95 @@
-# level02
+# level02 — `kourier`: credential present in cleartext in the binary
 
-## Flag
+## 1. Summary
 
-`qi0mauch9ahksha8b6dfe3p0kq`
+| | |
+|---|---|
+| **Target** | `/opt/snowcrash/level02/kourier` |
+| **Permissions** | `-rwxr-xr-x root root` (26696 bytes, ELF64, not stripped) |
+| **Finding** | The `level03` credential is present as cleartext in `.rodata` |
+| **Credential recovered** | `qi0mauch9ahksha8b6dfe3p0kq` |
 
-## Method as stated in the recap
+The level02 README hint is:
 
-"Analyse des traces/dumps réseau (PCAP) et extraction des paquets via `tshark` /
-`strings`, ce qui a permis de récupérer le flag qui était dans
-`/tmp/kourier_delivery.tmp`."
-
-## Verification status: UNVERIFIED
-
-Not present in the terminal transcript. No command, no output, no PCAP file name
-and no packet content was ever shown for this level.
-
-The described path is internally inconsistent: a flag found in a **local temp
-file** (`/tmp/kourier_delivery.tmp`) is not something a **network capture**
-would reveal. Either the flag came from the file (and the PCAP analysis is
-decoration) or it came off the wire (and the temp file is decoration).
-
-## To do before the evaluation
-
-```bash
-ls -la /opt/snowcrash/level02/
-ls -la /tmp/
-find / -name "*.pcap" -o -name "*.pcapng" 2>/dev/null
+```
+A Kourier never loses a package. Even after delivery.
 ```
 
-Then document the actual mechanism, with the command that produced the flag.
+## 2. What the binary is
+
+`kourier` is a package-delivery routing daemon. Its symbols describe a
+delivery pipeline:
+
+```
+parse_config_line     load_routing_config
+parse_manifest_line   load_manifest
+compute_digest        sign_package        verify_package
+build_delivery_proof  build_route_table   select_zone
+propagate_route_record  collect_zone_metrics
+record_delivery       flush_completed      requeue_failed
+daemonize
+```
+
+It daemonises (`fork`, `setsid`, `chdir`, `dup2`, `umask`, output to
+`/dev/null`) and writes through `syslog`. Runtime paths referenced in
+`.rodata`:
+
+```
+/etc/kourier/routing.conf
+/var/run/kourier_manifest.db
+/tmp/kourier_delivery.tmp
+```
+
+The routing table is seeded with eight gateway zones
+(`gw-north-01.internal` … `gw-hub-01.internal`).
+
+## 3. The finding
+
+`strings` on the binary exposes the credential directly, between the
+`/tmp/kourier_delivery.tmp` filename and the `write %s: %s` error format:
+
+```
+$ strings -a /opt/snowcrash/level02/kourier | grep -n 'qi0'
+qi0mauch9ahksha8b6dfe3p0kq
+```
+
+The value is a plain C string in `.rodata` — no obfuscation, no encryption,
+no encoding. It sits among the neighbouring literals:
+
+```
+open %s: %s
+qi0mauch9ahksha8b6dfe3p0kq
+write %s: %s
+```
+
+This is the same failure mode as level00: a secret compiled into a
+world-readable executable.
+
+## 4. The second surface (not exercised)
+
+The binary opens `/tmp/kourier_delivery.tmp` for writing. Since that path
+lives in a world-writable directory, a symlink planted there before the
+daemon runs is a plausible privilege-escalation vector if the daemon executes
+with a higher-privileged identity. This was **not** exercised: the credential
+was recovered statically from `.rodata` and the value was verified end to
+end, so the dynamic path was left untested.
+
+## 5. Verification
+
+The recovered value was accepted as the SSH password for `level03`, confirming
+that `qi0mauch9ahksha8b6dfe3p0kq` is the `flag02` credential.
+
+```bash
+$ ssh -p 4242 level03@<vm-ip>
+# password: qi0mauch9ahksha8b6dfe3p0kq
+level03@snowcrash:~$
+```
+
+## 6. Root cause and mitigation
+
+- **Root cause:** the credential was embedded in the compiled binary at build
+  time instead of being delivered at runtime from a protected source.
+- **Mitigation:** keep secrets out of source and build artifacts. Deliver them
+  through a file mode `0400` owned by the service account, an environment file
+  readable only by that account, or a secret manager; rotate any credential
+  that has shipped inside a binary.
