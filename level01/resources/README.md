@@ -1,49 +1,64 @@
-# level01 - `gargoyle`
+# level01 - `gargoyle`: credential leaked through the daemon's argv
 
 ## Target
 
 ```
-/opt/snowcrash/level01/gargoyle
+/opt/snowcrash/level01/gargoyle    -rwxr-xr-x  root root  22656
 ```
 
-## What the transcript actually shows
+Not SUID. The credential does not come from reading `/home/flag01/.flag`
+directly; it is leaked by a long-running daemon that holds it in its own
+command line.
 
-The `/proc/813/cmdline` read was:
+## Mechanism
+
+`gargoyle` is a real ELF daemon (not a simulator like `hiro`):
+
+- `fork` + `setsid` + `chdir` + `dup2` + redirection to `/dev/null`
+- `prctl` + `setenv` - it disguises itself in the process list
+- starts a collection loop over peripherals (`audio/ambient`, `video/360`,
+  `motion/imu`, `biometric/thermal`, `financial/realtime`, `social/proximity`)
+- keeps a `TOKEN` and a `crypto_encrypt_inplace()` path in its code
+- writes to `/var/spool/gargoyle` when that directory exists
+
+A process belonging to **`flag01`** stays alive:
 
 ```
-/opt/snowcrash/level01/gargoylekooda7puivaav1idi4f57q8iq0
+flag01  1061  S  17:40  /opt/snowcrash/level01/gargoyle kooda7puivaav1idi4f57q8iq0
 ```
 
-That is **binary path + argv concatenated**, exactly how `cmdline` stores it
-(argv strings are NUL-separated, and `cat` renders the NULs invisibly):
-
-```
-/opt/snowcrash/level01/gargoyle \0 kooda7puivaav1idi4f57q8iq0 \0
-```
-
-So `kooda7puivaav1idi4f57q8iq0` is an **argv value passed to gargoyle**,
-found in another process's command line - a leak, not the intended read.
-
-## Correction to an earlier note
-
-This was previously misread in this repository as the level00 credential. It is
-not: level00's value is `f2av5il02puano7naaf6adaf3a`. `kooda7puivaav1idi4f57q8iq0`
-is the level01 -> level02 credential.
-
-## Status
-
-Accepted per the transcript recap as the level01 credential (password for
-`level02`). The binary `gargoyle` itself was never analysed in the transcript,
-so the intended path for this level is still **undocumented**.
-
-## To do
+`/proc/<pid>/cmdline` is readable by every local user, whatever the process
+owner is. The daemon was started with the credential as `argv[1]`, so:
 
 ```bash
-ls -la /opt/snowcrash/level01/
-file /opt/snowcrash/level01/gargoyle
-strings -a /opt/snowcrash/level01/gargoyle
-./gargoyle <arg>          # figure out what argv does
+cat -v /proc/1061/cmdline
 ```
 
-Document the intended mechanism before the evaluation - argv leakage through
-`/proc` will not be accepted as the solution.
+```
+/opt/snowcrash/level01/gargoyle^@kooda7puivaav1idi4f57q8iq0^@
+```
+
+`^@` is the NUL separator between argv entries, so the reconstructed argv is:
+
+```
+argv[0] = /opt/snowcrash/level01/gargoyle
+argv[1] = kooda7puivaav1idi4f57q8iq0
+```
+
+## Why the rest of the process is closed
+
+- `/proc/1061/fd` -> **Permission denied** (owned by `flag01`)
+- `/proc/1061/environ` -> **Permission denied**
+
+Only `cmdline` is exposed. This confirms the leak is specifically the argv
+surface - no environment read, no fd read.
+
+## Verified
+
+`kooda7puivaav1idi4f57q8iq0` accepted as the SSH password for `level02`.
+
+## Note
+
+An earlier note in this repository treated this value as an unintended shortcut.
+It is not: the daemon holding an unprivileged credential in its argv and leaving
+`/proc/<pid>/cmdline` world-readable *is* the intended surface for this level.
