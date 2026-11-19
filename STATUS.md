@@ -10,7 +10,7 @@ not proven - **[ ]** not started.
 | level00 | SUID `hiro` - credential in plaintext in ELF section `.flag_data` | `f2av5il02puano7naaf6adaf3a` | **[OK]** verified via level01 login |
 | level01 | `gargoyle` daemon runs as `flag01` with credential in `argv[1]`; `/proc/<pid>/cmdline` is world-readable | `kooda7puivaav1idi4f57q8iq0` | **[OK]** verified via level02 login |
 | level02 | `kourier` - credential in cleartext in `.rodata` | `qi0mauch9ahksha8b6dfe3p0kq` | **[OK]** verified via level03 login |
-| level03 | CMake `include()` injection via group-writable `burbclave` staging dir | `b209ea91ad7a5c2a0b0f4e195ca4` | **[OK]** |
+| level03 | CMake `include()` injection via group-writable `burbclave` staging dir | `b209ea91ad7a5c2a0b0f4e195ca4` | **[OK]** verified via level04 login |
 | level04 | M4 `esyscmd()` injection via group-writable `babel` template | `ne2searoevaevoem4ov4ar8ap` | **[OK]** |
 | level05 | systemd `metaverse.service` / `metaverse.timer` running as `flag05` | `viuaaale9huek52boumoomioc` | **[?]** |
 | level06 | PHP `preg_replace` `/e` modifier code execution | `wizelohxamaiuiia2uinaes4a` | **[OK]** |
