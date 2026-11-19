@@ -1,0 +1,22 @@
+# The .ova is distributed by the school and must not be committed.
+*.ova
+*.ovf
+*.vdi
+*.vbox
+
+# The subject forbids binary files in the repository.
+*.bin
+*.so
+*.o
+*.core
+*.wasm
+*.exe
+*.elf
+
+# Build / editor droppings
+CMakeCache.txt
+CMakeFiles/
+*.swp
+*~
+.DS_Store
+*.pdf

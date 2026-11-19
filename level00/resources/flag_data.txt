@@ -1,0 +1,30 @@
+# level00 - proof: flag lives in ELF section .flag_data of the SUID binary
+# Captured from the VM (level00@snowcrash), 2026-11-19.
+# $ readelf -x .flag_data /opt/snowcrash/level00/hiro
+#
+# Hex dump of section '.flag_data':
+#   0x00004640 66326176 35696c30 32707561 6e6f376e f2av5il02puano7n
+#   0x00004650 61616636 61646166 336100            aaf6adaf3a.
+#
+# $ objdump -s -j .flag_data /opt/snowcrash/level00/hiro
+#
+# Contents of section .flag_data:
+#  4640 66326176 35696c30 32707561 6e6f376e  f2av5il02puano7n
+#  4650 61616636 61646166 336100             aaf6adaf3a.
+#
+# Decoding: 0x4640..0x4659 = 26 ASCII bytes followed by a NUL terminator.
+#   66 32 61 76 35 69 6c 30 32 70 75 61 6e 6f 37 6e  ->  f2av5il02puano7n
+#   61 61 66 36 61 64 61 66 33 61 00                 ->  aaf6adaf3a + NUL
+#
+# flag = f2av5il02puano7naaf6adaf3a   (26 bytes)
+#
+# Note: the earlier `strings` dump showed ">@f2av5il02puano7naaf6adaf3a".
+# The ">@" (0x3e 0x40) are bytes from a neighbouring .rodata string, not part
+# of the flag: readelf/objdump start the section at 0x4640, i.e. at 'f'.
+#
+# Mechanism: hiro is SUID flag00 and only group-executable by level00, so we
+# cannot run it as flag00 to read /home/flag00/.flag. Its .flag_data section
+# is nevertheless readable by any user who can read the file, and it holds the
+# credential in plaintext.
+#
+# Verification: the value was accepted as the SSH password for level01.
