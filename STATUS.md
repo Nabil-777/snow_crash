@@ -12,7 +12,7 @@ not proven - **[ ]** not started.
 | level02 | `kourier` - credential in cleartext in `.rodata` | `qi0mauch9ahksha8b6dfe3p0kq` | **[OK]** verified via level03 login |
 | level03 | CMake `include()` injection via group-writable `burbclave` staging dir | `b209ea91ad7a5c2a0b0f4e195ca4` | **[OK]** verified via level04 login |
 | level04 | M4 `esyscmd()` injection via group-writable `babel` template | `ne2searoevaevoem4ov4ar8ap` | **[OK]** |
-| level05 | systemd `metaverse.service` / `metaverse.timer` running as `flag05` | `viuaaale9huek52boumoomioc` | **[?]** |
+| level05 | WASI escape: `metaverse.wasm` is group-writable and `wasmtime --dir=/` preopens `/`; replacement module reads `home/flag05/.flag` as `flag05` | `viuaaale9huek52boumoomioc` | **[OK]** recovered from the VM via `/tmp/f5` |
 | level06 | PHP `preg_replace` `/e` modifier code execution | `wizelohxamaiuiia2uinaes4a` | **[OK]** |
 | level07 | C binary -> `system()` with `LOGNAME` env var injection | `fiumuikeil8rung8ahcuiperb` | **[OK]** |
 | level08 | SUID binary filters filenames containing "token" - bypassed with a symlink | `s5cAhoAfNT9GrgqykhZavyBg9` | **[OK]** |
@@ -37,10 +37,9 @@ not proven - **[ ]** not started.
 it, and `ls -la /home/flag04/` reported `.flag` at **26 bytes** - 25 characters
 plus a newline, which matches `ne2searoevaevoem4ov4ar8ap` (25 chars). Consistent.
 
-**level03** - the exploit is proven (`uid=2003(flag03)` was printed by the
-injected `build.cmake`), but the flag value never appeared in any terminal
-output in the transcript. Treat `b209ea91ad7a5c2a0b0f4e195ca4` as unverified
-until `ssh level04@<vm-ip> -p 4242` accepts it.
+**level03** - recovered from the VM: the injected `build.cmake` printed
+`uid=2003(flag03)` and the flag was read from `/tmp/flag03.txt`; the value was
+accepted as the `level04` password.
 
 **level00** - `strings` on the SUID binary `hiro` exposes the credential in
 plaintext inside a custom ELF section `.flag_data`:
@@ -59,10 +58,12 @@ is a leak of `hiro`'s process memory (the credential is resident in the string
 section), not the intended `/etc/passwd` hash-cracking path. It is the same
 value as the level00 credential.
 
-**level05** - a widely-circulated flag (`viuaaale9huek52boumoomioc`) applies to
-an older version of this VM that used a `cron` job and `/opt/openarenaserver/`.
-Neither exists here; this VM uses `metaverse.timer` + a WASM module. That value
-must not be used.
+**level05** - recovered from this VM. The module `/opt/snowcrash/level05/`
+`metaverse.wasm` is group-writable by `metaverse` and the service runs
+`wasmtime --dir=/` as `flag05`; a replacement module read
+`home/flag05/.flag` (relative path under the preopened root) and wrote it to
+`/tmp/f5`. The older `cron`/`openarenaserver` path does not exist here and was
+not used.
 
 ## Pending verification commands
 
