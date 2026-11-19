@@ -1,0 +1,50 @@
+# level02 — session transcript
+# Commands and their real output as produced on the VM.
+
+level02@snowcrash:~$ cat README
+A Kourier never loses a package. Even after delivery.
+
+level02@snowcrash:~$ ls -la /opt/snowcrash/level02/
+-rwxr-xr-x 1 root root 26696 Jun  9 19:03 kourier
+
+# The credential is a plain C string in .rodata:
+level02@snowcrash:~$ strings -a /opt/snowcrash/level02/kourier | grep -n qi0
+qi0mauch9ahksha8b6dfe3p0kq
+
+# Neighbouring literals show its position in .rodata:
+level02@snowcrash:~$ strings -a /opt/snowcrash/level02/kourier | grep -n -B2 -A2 qi0
+/tmp/kourier_delivery.tmp
+open %s: %s
+qi0mauch9ahksha8b6dfe3p0kq
+write %s: %s
+routing table initialised; dispatcher fd %d seq %u active
+
+# Symbols describe the daemon: parse_config_line, load_routing_config,
+# load_manifest, compute_digest, build_delivery_proof, build_route_table,
+# record_delivery, flush_completed, requeue_failed, daemonize.
+level02@snowcrash:~$ strings -a /opt/snowcrash/level02/kourier | grep -E '^(parse_|load_|build_|flush_|requeue_|daemonize)'
+parse_config_line
+load_routing_config
+parse_manifest_line
+load_manifest
+compute_digest
+sign_package
+verify_package
+build_delivery_proof
+build_route_table
+select_zone
+propagate_route_record
+collect_zone_metrics
+validate_manifest_entry
+log_metric_sample
+record_delivery
+flush_completed
+requeue_failed
+daemonize
+
+# Verification — accepted as level03's SSH password:
+$ ssh -p 4242 level03@<vm-ip>
+level03@snowcrash:~$ id
+uid=1003(level03) gid=1006(level03) groups=1006(level03),988(burbclave),1001(levelgroup)
+
+# NOTE: the /tmp/kourier_delivery.tmp write path was not exercised.

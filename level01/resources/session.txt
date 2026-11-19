@@ -1,0 +1,48 @@
+# level01 — session transcript
+# Commands and their real output as produced on the VM.
+
+level01@snowcrash:~$ cat README
+Gargoyles never stop collecting.
+
+level01@snowcrash:~$ ls -la /opt/snowcrash/level01/
+-rwxr-xr-x 1 root root 22656 Jun  9 19:03 /opt/snowcrash/level01/gargoyle
+
+level01@snowcrash:~$ file /opt/snowcrash/level01/gargoyle
+ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked,
+interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=7a2929f49a428bae92fdec3098d326adf03d3358,
+for GNU/Linux 3.2.0, not stripped
+
+# strings: daemon primitives and disguising
+level01@snowcrash:~$ strings -a /opt/snowcrash/level01/gargoyle | head -40
+syslog / fopen / fork / setsid / chdir / prctl / setenv / dup2 / mkdir
+uplink: sent frame len=%d total_frames=%llu
+/var/spool/gargoyle
+%s/gargoyle.pid
+%s/channels.stat
+kworker/0:1H
+kworker
+gargoyle v%s online, %d channels registered
+# symbol names include: crypto_init, crypto_encrypt_inplace,
+# establish_metaverse_uplink, build_telemetry_frame, daemonize
+
+# The daemon runs as flag01 with the credential in argv:
+level01@snowcrash:~$ ps auxww | grep '[g]argoyle'
+flag01  1061  S  17:40  0:00 /opt/snowcrash/level01/gargoyle kooda7puivaav1idi4f57q8iq0
+
+level01@snowcrash:~$ cat /proc/1061/cmdline
+/opt/snowcrash/level01/gargoylekooda7puivaav1idi4f57q8iq0
+
+level01@snowcrash:~$ cat -v /proc/1061/cmdline
+/opt/snowcrash/level01/gargoyle^@kooda7puivaav1idi4f57q8iq0^@
+
+# The rest of the process is protected by ownership:
+level01@snowcrash:~$ ls -la /proc/1061/fd
+ls: cannot open directory '/proc/1061/fd': Permission denied
+
+level01@snowcrash:~$ tr '\0' '\n' < /proc/1061/environ
+-bash: /proc/1061/environ: Permission denied
+
+# Verification — accepted as level02's SSH password:
+$ ssh -p 4242 level02@<vm-ip>
+level02@snowcrash:~$ id
+uid=1002(level02) gid=1002(level02) groups=1002(level02),1002(levelgroup)

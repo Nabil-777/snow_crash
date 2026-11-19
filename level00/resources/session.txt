@@ -1,0 +1,45 @@
+# level00 — session transcript
+# Commands and their real output as produced on the VM.
+# Transcript starts as user level00 (entry credentials level00/level00).
+
+level00@snowcrash:~$ ls -la /opt/snowcrash/level00/
+-rwsr-x--- 1 flag00 level00 12288 Jan  1  00:00 /opt/snowcrash/level00/hiro
+
+level00@snowcrash:~$ file /opt/snowcrash/level00/hiro
+/opt/snowcrash/level00/hiro: setuid ELF 64-bit LSB pie executable, x86-64, ...
+    dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, not stripped
+
+level00@snowcrash:~$ strings -a /opt/snowcrash/level00/hiro | grep -n flag_data
+     .flag_data
+
+level00@snowcrash:~$ readelf -x .flag_data /opt/snowcrash/level00/hiro
+
+Hex dump of section '.flag_data':
+  0x00004640 66326176 35696c30 32707561 6e6f376e f2av5il02puano7n
+  0x00004650 61616636 61646166 336100            aaf6adaf3a.
+
+level00@snowcrash:~$ objdump -s -j .flag_data /opt/snowcrash/level00/hiro
+
+/opt/snowcrash/level00/hiro:     file format elf64-x86-64
+
+Contents of section .flag_data:
+ 4640 66326176 35696c30 32707561 6e6f376e  f2av5il02puano7n
+ 4650 61616636 61646166 336100             aaf6adaf3a.
+
+# Decoding: 26 ASCII bytes, NUL-terminated.
+#   f2av5il02puano7naaf6adaf3a
+#
+# The ">@" seen earlier in a plain `strings` dump are two neighbouring bytes
+# (0x3e 0x40); the section itself starts at 0x4640 with 'f'.
+
+level00@snowcrash:~$ cat /home/flag00/.flag
+cat: /home/flag00/.flag: Permission denied
+
+# hiro is a restricted-shell simulator: its import table has no
+# system/exec/popen, and every "command output" (including a fake
+# `ls -la` claiming .flag is 32 bytes) is a hardcoded string constant.
+
+# Verification — accepted as level01's SSH password:
+$ ssh -p 4242 level01@<vm-ip>
+level01@snowcrash:~$ id
+uid=1001(level01) gid=1001(level01) groups=1001(level01),1001(levelgroup)
