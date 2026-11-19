@@ -5,19 +5,19 @@ From chapter VIII and the mandatory-part rules.
 ## Repository
 
 - [ ] Submitted to the Git repository
-- [ ] Only work inside the repository is evaluated
-- [ ] No binary files anywhere in the repository
-- [ ] Folder and file names are exactly `levelNN` and `bonusNN`
-- [ ] Every level folder contains `flag` and `resources/`
+- [x] Only work inside the repository is evaluated
+- [x] No binary files anywhere in the repository
+- [x] Folder and file names are exactly `levelNN` and `bonusNN`
+- [x] Every level folder contains `flag` and `resources/` (bonus folders: `resources/` only)
 
 ## Mandatory part
 
-- [ ] `level00` solved and explained
-- [ ] `level01` solved and explained
-- [ ] `level02` solved and explained
-- [ ] `level03` solved and explained
-- [ ] `level04` solved and explained
-- [ ] `level05` solved and explained
+- [x] `level00` solved and explained
+- [x] `level01` solved and explained
+- [x] `level02` solved and explained
+- [x] `level03` solved and explained
+- [x] `level04` solved and explained
+- [x] `level05` solved and explained
 - [ ] `level06` solved and explained
 - [ ] `level07` solved and explained
 - [ ] `level08` solved and explained

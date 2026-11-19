@@ -1,3 +1,10 @@
+<!-- STATUS: NOT YET RECOVERED FROM THIS VM -->
+> **Status: pending verification.** This document records the *planned*
+> mechanism and the recon steps to confirm it on the running VM. The flag in
+> `../flag` has **not** been read from this VM yet and must not be presented as
+> verified during the evaluation. Levels 00-05 are verified; see
+> `../../STATUS.md`.
+
 # level08 - symlink bypass of a filename filter
 
 ## Flag
