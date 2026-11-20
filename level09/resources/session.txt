@@ -1,0 +1,61 @@
+level09 — session transcript (real terminal output from the SnowCrash VM)
+=======================================================================
+
+$ ssh -p 4242 level09@127.0.0.1
+Password: [s5cAhoAfNT9GrgqykhZavyBg9]
+level09@snowcrash:~$ id
+uid=1010(level09) gid=1012(level09) groups=1012(level09),1001(levelgroup),4008(da5id)
+
+level09@snowcrash:~$ cat ~/README
+Da5id saw something he shouldn't have.
+
+level09@snowcrash:~$ ls -la /opt/snowcrash/level09/
+total 28
+drwxr-xr-x  2 root  root   4096 Jun  9 19:04 .
+drwxr-xr-x 18 root  root   4096 Jun  9 19:04 ..
+-r-sr-x---  1 flag09 da5id 16896 Jun  9 19:03 da5id
+
+level09@snowcrash:~$ file /opt/snowcrash/level09/da5id
+/opt/snowcrash/level09/da5id: setuid ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, not stripped
+
+level09@snowcrash:~$ readelf -x .rodata /opt/snowcrash/level09/da5id
+Hex dump of section '.rodata':
+  0x00002000 01000200 55736167 653a2025 73203c74 ....Usage: %s <t
+  0x00002010 6f6b656e 3e0a0052 61746520 6c696d69 oken>..Rate limi
+  0x00002020 74206578 63656564 65642e0a 00546f6b t exceeded...Tok
+  0x00002030 656e2066 6f726d61 74206572 726f722e en format error.
+  0x00002040 0a006368 65636b69 6e672062 79746520 ..checking byte 
+  0x00002050 25642e2e 2e0a0061 63636570 74656420 %d.....accepted 
+  0x00002060 66703d25 30387800 72656a65 63746564 fp=%08x.rejected
+  0x00002070 20617420 62797465 20257520 66703d25  at byte %u fp=%
+  0x00002080 30387800 496e7661 6c696420 746f6b65 08x.Invalid toke
+  0x00002090 6e2e0a00 72002f68 6f6d652f 666c6167 n...r./home/flag
+  0x000020a0 30392f2e 666c6167 00616363 65737320 09/.flag.access 
+  0x000020b0 6572726f 720a0054 4f4b454e 20414343 error..TOKEN ACC
+  0x000020c0 45505445 442e0a46 6c61673a 2025730a EPTED..Flag: %s.
+  ...
+  0x00002130 0a000000 00000000 49686561 72747077 ........Iheartpw
+  0x00002140 6e616765 00000000 00000000 00004e40 nage..........N@
+
+--- Execution with Recovered Token ---
+level09@snowcrash:~$ /opt/snowcrash/level09/da5id Iheartpwnage
+checking byte 0...
+checking byte 1...
+checking byte 2...
+checking byte 3...
+checking byte 4...
+checking byte 5...
+checking byte 6...
+checking byte 7...
+checking byte 8...
+checking byte 9...
+checking byte 10...
+checking byte 11...
+TOKEN ACCEPTED.
+Flag: s19q3m3u4toaequegh8ahpicel
+
+--- Verification ---
+$ ssh -p 4242 level10@127.0.0.1
+Password: [s19q3m3u4toaequegh8ahpicel]
+level10@snowcrash:~$ id
+uid=1011(level10) gid=100(users) groups=100(users),1001(levelgroup),1013(level10)
