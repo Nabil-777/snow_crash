@@ -1,17 +1,20 @@
 # RESUME — where we stopped
 
-Last updated: 2026-11-19. Read this first when resuming work.
+Last updated: 2026-11-20. Read this first when resuming work.
 
 ## TL;DR
 
-- Mandatory levels **00 → 05 are fully verified** (each flag accepted as the
-  next level's SSH password; level05 flag additionally read from the VM).
-- **level06 → level10 are NOT done.** Those READMEs carry a
-  `STATUS: NOT YET RECOVERED FROM THIS VM` banner; do not present them as
-  verified.
+- Mandatory levels **00 → 06 are verified on this VM** (each flag accepted as
+  the next level's SSH password; level06 additionally proven by executing code
+  as `flag06`).
+- **level07 → level10 are NOT done.** level07 is mid-recon: the login works,
+  but the shell is a Python "Validator" jail
+  (`SHELL=/opt/snowcrash/level07/jail.py`) and has not been escaped. Those four
+  READMEs still carry the `STATUS: NOT YET RECOVERED FROM THIS VM` banner.
 - **Bonus01 → bonus05 are NOT started.** Empty folders, `resources/.gitkeep`
   only.
-- The repository has commits; `git log --oneline` shows the history.
+- The repository has one commit per level; `git log --oneline` shows the
+  history.
 
 ## State of the repository
 
@@ -19,19 +22,22 @@ Last updated: 2026-11-19. Read this first when resuming work.
 |---|---|---|
 | level00 | `f2av5il02puano7naaf6adaf3a` | `.flag_data` via readelf/objdump; login level01 OK |
 | level01 | `kooda7puivaav1idi4f57q8iq0` | `gargoyle` runs as flag01, credential in `argv[1]`, `/proc/<pid>/cmdline`; login level02 OK |
-| level02 | `qi0mauch9ahksha8b6dfe3p0kq` | cleartext in `kourier` `.rodata`; login level03 OK. The `/tmp/kourier_delivery.tmp` write path was NOT exercised. |
+| level02 | `qi0mauch9ahksha8b6dfe3p0kq` | cleartext in `kourier` `.rodata`; login level03 OK. The `/tmp/kourier_delivery.tmp` write path was NOT exercised (the file does exist on the VM). |
 | level03 | `b209ea91ad7a5c2a0b0f4e195ca4` | CMake `include()` on group-writable `/var/lib/burbclave/staging/build.cmake`; `uid=2003(flag03)`; login level04 OK |
 | level04 | `ne2searoevaevoem4ov4ar8ap` | M4 `esyscmd()` in group-writable `template.m4`; `uid=2004(flag04)`; login level05 OK |
-| level05 | `viuaaale9huek52boumoomioc` | WASI escape: replaced group-writable `metaverse.wasm`, service runs `wasmtime --dir=/` as flag05; flag read from `/tmp/f5` |
+| level05 | `viuaaale9huek52boumoomioc` | WASI escape: replaced group-writable `metaverse.wasm`, service runs `wasmtime --dir=/` as flag05; flag read from `/tmp/f5`; login level06 OK |
+| level06 | `wizelohxamaiuiia2uinaes4a` | Setuid `raven` wrapper -> `execl perl raven.pl`; group-writable `/etc/raven/raven.conf` + `use re 'eval'` `(?{ })`; `uid=2006(flag06)`; login level07 OK |
 
 Each level folder has `flag`, `resources/README.md` (technical write-up:
 summary table, mechanism, exploit, proof, root cause, mitigation) and most
 have `resources/session.txt` (commands + real output) plus the payload file
-(`flag_data.txt`, `build.cmake`, `exploit.m4`, `exploit.wat`).
+(`flag_data.txt`, `build.cmake`, `exploit.m4`, `exploit.wat`). level06's
+poisoned `raven.conf` payload is recorded inside its `session.txt`.
 
 ## Environment facts (do not rediscover)
 
-- VM: VirtualBox VM named `SnowCrash`, running; NAT rule `ssh, tcp,
+- VM: VirtualBox VM named `SnowCrash`. If port 4242 is closed, start it with
+  `VBoxManage startvm SnowCrash --type headless`. NAT rule `ssh, tcp,
   0.0.0.0:4242 -> guest:4242`, so connect to `127.0.0.1:4242` from the host.
   `10.0.2.2` / `10.0.2.3` are the VirtualBox NAT gateway/DNS, NOT the VM.
 - Host is a Kali box; the shared folder path is `/media/sf_nabil/snow_crash`.
@@ -41,6 +47,8 @@ have `resources/session.txt` (commands + real output) plus the payload file
 - Subject requirements: one `levelNN/` folder per level with a `flag` file and
   a `resources/` folder; no binaries; everything must be explainable live.
   Bonus is only evaluated if the mandatory part is perfect.
+- The host has no `sshpass`, and the agent's permission layer blocks it from
+  driving password logins. The human runs the SSH commands and pastes output.
 
 ## Time-saving findings about this VM generation
 
@@ -51,6 +59,14 @@ old write-ups:
   output" is a hardcoded string. Only `.flag_data` matters.
 - level02 has **no PCAP**; the flag is a literal in `.rodata`.
 - level05 has **no cron / openarenaserver**; it is a WASM service.
+- level06 is **not** the classic PHP `preg_replace /e` app: it is a setuid C
+  wrapper (`raven_wrapper.c`) that `setresuid`s to `flag06` and execs perl on
+  a source-readable `raven.pl`; the hole is the group-writable
+  `/etc/raven/raven.conf` combined with `use re 'eval'`.
+- level07 is **not** the classic C binary + `LOGNAME` injection here: the login
+  shell is a Python "Validator" jail (`jail.py`) with a command whitelist,
+  blacklisted `bash`/`sh`, and error text that leaks Python exceptions
+  (`Validator: name 'clear' is not defined`).
 - level10's description in the subject is "chains two technologies ...
   reconstruct and manipulate a non-trivial binary protocol", which does NOT
   match the classic `access()/open()` TOCTOU story. Treat TOCTOU as an
@@ -58,21 +74,13 @@ old write-ups:
 
 ## Next actions, in order
 
-1. Connect: `ssh -p 4242 level06@127.0.0.1` with
-   `viuaaale9huek52boumoomioc`.
-2. level06 recon:
-   ```bash
-   id
-   cat ~/README
-   ls -la ~
-   ls -la /opt/snowcrash/level06/ 2>&1
-   find / -perm -4000 -group level06 2>/dev/null
-   ```
-   Record real output, derive the flag, verify with
-   `ssh -p 4242 level07@127.0.0.1`, then write the README in the same format
-   (keep the existing sections: summary, target/context, mechanism, exploit,
+1. level07 (in progress): inside the jail, list `/opt/snowcrash/level07/` and
+   read `jail.py` if permissions allow; map which names are defined, which are
+   blacklisted, and whether the parser evals/execs input.
+2. Derive the flag, verify with `ssh -p 4242 level08@127.0.0.1`, then write the
+   README in the same format (summary, target/context, mechanism, exploit,
    proof, root cause + mitigation) and drop the banner.
-3. Repeat for level07 → level09 the same way.
+3. Repeat for level08 → level09 the same way.
 4. level10: identify the service and the wire protocol before assuming any
    exploit. Redo the README from scratch if the TOCTOU hypothesis fails.
 5. Bonus01 → bonus05 only after the mandatory part is perfect. The first
@@ -85,9 +93,12 @@ old write-ups:
 
 ## Open risks
 
+- level07–level10: unverified. The values currently in their `flag` files and
+  in STATUS came from public write-ups. level10 is the biggest risk because
+  bonus evaluation depends on it.
 - level02: the dynamic surface (`/tmp/kourier_delivery.tmp`) was never
   exercised; an evaluator may ask about it.
-- level06–10: unverified. The single biggest risk is level10, because bonus
-  evaluation depends on it.
 - `session.txt` files are reconstructed from real terminal output pasted into
   the session; the commands shown were genuinely executed on the VM.
+- The level06 VM configuration was modified during the exploit; restore it with
+  `cat /tmp/raven.conf.orig > /etc/raven/raven.conf` if the VM is reused.
