@@ -36,4 +36,8 @@ From chapter VIII and the mandatory-part rules.
 ## Bonus
 
 - [x] Mandatory part is PERFECT before starting bonus
-- [ ] `bonus01`-`bonus05` each have their own folder with `flag` + `resources/`
+- [x] `bonus01` solved and explained (flag + `resources/README.md` + `session.txt` + `tune.py`)
+- [x] `bonus02` solved and explained (`cap_dac_read_search` capability)
+- [x] `bonus03` solved and explained (inotify spool → report action exfil)
+- [x] `bonus04` solved and explained (YAML config → shell=True RCE)
+- [x] `bonus05` solved and explained (CAP_SYS_MODULE → kernel module, cred override)
